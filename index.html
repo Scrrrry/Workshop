@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ViewFinder – car photos by angle</title>
+  <!-- Theme before first paint: saved choice, else the system setting -->
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('vf:theme'); } catch (e) {}
+      if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <div class="ticks" aria-hidden="true"></div>
+    <div class="topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>VIEWFINDER</span>
+      </a>
+      <nav class="topbar-nav mono" aria-label="Sections">
+        <a href="#studio">Studio</a>
+        <a href="#photos">Photos</a>
+      </nav>
+      <div class="theme-switch mono" role="group" aria-label="Colour theme">
+        <button type="button" data-theme-choice="light">Light</button>
+        <span aria-hidden="true">/</span>
+        <button type="button" data-theme-choice="dark">Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Intro -->
+    <section class="intro">
+      <span class="label">Car photo search by view</span>
+      <h1>Photos of your car<br>from the view you set</h1>
+      <p class="intro-text">
+        Choose a car and a view – front, 3/4, side or rear. ViewFinder collects photos of that car
+        and shows the ones taken from that view first. The 3D model shows which view is selected.
+      </p>
+    </section>
+
+    <!-- Workspace: studio (1/3, pinned) beside the photos (2/3) -->
+    <div class="workspace">
+    <section id="studio" class="studio" aria-label="Studio">
+      <div class="cell-head">
+        <span class="label">Studio</span>
+        <span class="label idx" id="hud-deg">[45°]</span>
+      </div>
+
+      <!-- 3D model on the left, view buttons stacked on the right -->
+      <div class="studio-main">
+        <div id="viewport" class="viewport">
+          <span class="cross tl" aria-hidden="true">+</span><span class="cross tr" aria-hidden="true">+</span>
+          <span class="cross bl" aria-hidden="true">+</span><span class="cross br" aria-hidden="true">+</span>
+          <div class="hud">
+            <strong id="hud-view" class="display">Front 3/4</strong>
+            <span id="hud-side" class="label">Right side</span>
+          </div>
+        </div>
+        <div class="view-col">
+          <div id="view-buttons" class="view-cells" role="group" aria-label="View presets"></div>
+          <button type="button" id="mirror-btn" class="view-cell mirror-cell" title="Show the other side of the car (key M)">
+            <span class="vc-head"><span class="label">Side</span><span class="label idx">[L/R]</span></span>
+            <span class="vc-body"><span class="mirror-icon" aria-hidden="true">⇋</span><span class="vc-name" id="mirror-label">Right</span></span>
+          </button>
+        </div>
+      </div>
+      <p class="hud-car" id="hud-car"></p>
+
+      <div class="cars">
+        <div class="cell-head">
+          <span class="label">Preset cars</span>
+          <span class="label idx">[06]</span>
+        </div>
+        <ul id="car-list" class="acc"></ul>
+      </div>
+    </section>
+
+    <!-- Angle-matched photos -->
+    <section id="photos" class="photos" aria-live="polite">
+      <div class="photos-head">
+        <div>
+          <span class="label">Photos</span>
+          <h2 id="gallery-title" class="display">Front 3/4 — Volkswagen Golf VIII</h2>
+        </div>
+        <div class="photos-aside">
+          <div id="ai-status" class="ai-status mono"></div>
+          <p class="muted">Sorted by an image model running in your browser. Click a photo to check it or correct its angle.</p>
+        </div>
+      </div>
+
+      <div class="block" id="exact-block">
+        <div class="block-head">
+          <span class="label">Matching angle</span>
+          <span class="label idx">[<span id="exact-count">0</span>]</span>
+        </div>
+        <div id="exact-grid" class="grid"></div>
+      </div>
+
+      <div class="block" id="similar-block">
+        <div class="block-head">
+          <span class="label">Similar angles</span>
+          <span class="label idx">[<span id="similar-count">0</span>]</span>
+        </div>
+        <div id="similar-grid" class="grid"></div>
+      </div>
+
+      <div class="block" id="unsorted-block" hidden>
+        <div class="block-head">
+          <span class="label">Not analysed yet</span>
+          <span class="label idx">[<span id="unsorted-count">0</span>]</span>
+        </div>
+        <div id="unsorted-grid" class="grid"></div>
+      </div>
+
+      <div class="photos-foot">
+        <span id="photo-stats" class="mono muted"></span>
+        <button type="button" id="more-btn" class="btn" hidden>Load 100 more photos <span aria-hidden="true">+</span></button>
+      </div>
+      <pre id="debug" class="debug" hidden></pre>
+    </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <div class="ticks" aria-hidden="true"></div>
+    <div class="foot-inner">
+      <p>Photos: Wikimedia Commons (free licences – see each photo for author and licence).
+        Angle sorting: CLIP model running locally in your browser. Corrections are saved to <code>data/labels.json</code>.</p>
+      <p>3D model: <a href="https://sketchfab.com/3d-models/trabant-low-poly-car-model-0a79e91d3c3447e19c8c0c3339557a0b" target="_blank" rel="noopener">“TRABANT – low poly car model”</a>
+        by Jasmin Daniel, licensed under <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> – used as a stand-in for every preset car.</p>
+    </div>
+  </footer>
+
+  <!-- Lightbox with angle correction -->
+  <div id="lightbox" class="lightbox" hidden>
+    <button class="lb-close" id="lb-close" aria-label="Close">×</button>
+    <button class="lb-nav lb-prev" id="lb-prev" aria-label="Previous">‹</button>
+    <div class="lb-body">
+      <img id="lb-img" alt="">
+      <div class="lb-panel">
+        <div class="lb-info">
+          <strong id="lb-title"></strong>
+          <span id="lb-meta" class="muted"></span>
+          <a id="lb-link" target="_blank" rel="noopener">Open on Wikimedia Commons ↗</a>
+        </div>
+        <div class="lb-label">
+          <span class="muted">This photo is <span id="lb-ai" class="lb-ai"></span></span>
+          <div id="lb-views" class="seg" role="group" aria-label="Correct the view"></div>
+          <div id="lb-sides" class="seg" role="group" aria-label="Which side of the car is visible"></div>
+          <span class="muted keys">Keys: 1–5 view · 0 not exterior · L / R side · ← → browse</span>
+        </div>
+      </div>
+    </div>
+    <button class="lb-nav lb-next" id="lb-next" aria-label="Next">›</button>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="cars.js"></script>
+  <script src="views.js"></script>
+  <script src="data.js"></script>
+  <script src="scorer.js"></script>
+  <script src="car3d.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
